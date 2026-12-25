@@ -286,7 +286,7 @@ $('grid').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(skip){s
  else{if(S.items.length>=MAX)return;mark();add(b.dataset.k,...spot());sel=null}
  draw()};
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){tab=+b.id.slice(3);tabs();draw();$('tab'+tab).focus({preventScroll:true})}};
-$('light').onclick=()=>{S.night=!S.night;draw()};
+$('light').onclick=()=>{S.night=!S.night;if(S.night)stat.lit();draw()};
 $('undo').onclick=()=>{if(!hist.length)return;const n=S.night,m=S.name;S=JSON.parse(hist.pop());S.night=n;S.name=m;sel=null;draw()};
 $('clear').onclick=()=>{mark();S.items=[];S.top=null;sel=null;draw()};
 $('rand').onclick=()=>{mark();S.items=[];sel=null;const ks=Object.keys(A).sort(()=>Math.random()-.5).slice(0,11);ks.forEach(k=>add(k,...spot()));const tk=Object.keys(T).filter(k=>k!==S.top);S.top=tk[Math.random()*tk.length|0];pop='top';draw()};
@@ -326,7 +326,7 @@ async function savePic(){
  if(busy)return;busy=true;const bs=[$('save'),$('save2')];bs.forEach(b=>b.disabled=true);
  const hold='แตะค้างที่รูป (หรือคลิกขวาบนคอม) แล้วเลือกบันทึกรูป';let cv;
  try{
-  cv=await picture();const blob=await new Promise(f=>cv.toBlob(f,'image/png')),name='merry-xmas.png';
+  cv=await picture();stat.saved();const blob=await new Promise(f=>cv.toBlob(f,'image/png')),name='merry-xmas.png';
   if(dl){await dl.save({filename:name,data:blob});showPic(cv,'บันทึกรูปแล้ว')}
   else if(window.claude||self!==top)showPic(cv,hold);
   else if(INAPP&&!IOS)showPic(cv,'เบราว์เซอร์ในแอปนี้บันทึกรูปไม่ได้ เปิดเกมในเบราว์เซอร์ปกติแล้วกดบันทึกอีกครั้งนะ',true);
@@ -342,10 +342,26 @@ async function savePic(){
 $('save').onclick=$('save2').onclick=savePic;$('pc').onclick=()=>$('pic').close();
 $('pb').onclick=()=>{const u=new URL(SITE);location.href='intent://'+u.host+u.pathname+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(SITE+'?openExternalBrowser=1')+';end'};
 $('pl').onclick=async()=>{try{await navigator.clipboard.writeText(SITE);$('pm').textContent='คัดลอกลิงก์แล้ว วางในเบราว์เซอร์ได้เลย'}catch{$('pm').textContent=SITE}};
+// ---------- anonymous play counts ----------
+// One row per visit in Noon's Google Sheet. The name on the desk plate is never sent.
+const STATS_URL='https://script.google.com/macros/s/AKfycbxIyOVIKndrJZ6B1DFJ8H1ZUPWKnFdRRaZEjNfkv3oiWPkLwUFc0HezqDFVdwhP7HmsXQ/exec';
+const stat=(()=>{
+ const on=STATS_URL&&self===top&&!window.claude&&location.hostname.endsWith('github.io')&&!(/Line\//i.test(UA)&&!location.search.includes('openExternalBrowser=1'));
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join('');
+ let saves=0,lights=false,last='';
+ const send=()=>{if(!on||!S)return;
+  lights=lights||S.night;
+  const m=JSON.stringify({id,mobile:matchMedia('(pointer:coarse)').matches,items:S.items.map(o=>A[o.k][0]),top:S.top?T[S.top][0]:'',lights,saves});
+  if(m===last)return;last=m;
+  try{if(!navigator.sendBeacon?.(STATS_URL,m))fetch(STATS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:m}).catch(()=>{})}catch{}};
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')send()});
+ addEventListener('pagehide',send);
+ return{send,saved(){saves++;send()},lit(){lights=true}};
+})();
 // ---------- boot ----------
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({S}));
-const start=x=>{let s=x?.S;if(!okS(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}S=okS(s)?clean(s):seed();S.n=Math.max(0,...S.items.map(o=>o.i))+1;S.name=String(S.name||'').slice(0,14);tabs();draw();document.fonts?.ready.then(plate)};
+const start=x=>{let s=x?.S;if(!okS(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch{}S=okS(s)?clean(s):seed();S.n=Math.max(0,...S.items.map(o=>o.i))+1;S.name=String(S.name||'').slice(0,14);tabs();draw();stat.send();document.fonts?.ready.then(plate)};
 hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
