@@ -19,3 +19,4 @@ The game counts visits, saved pictures and which ornaments are picked, using a r
 
 ### Built with
 A single HTML file with hand-coded SVG illustrations, made with Claude. Typeface: Google Sans.
+
