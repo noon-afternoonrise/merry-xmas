@@ -29,8 +29,10 @@ button{cursor:pointer;border:0;min-height:44px;border-radius:14px;touch-action:m
 <style>
 main{height:100%;min-height:600px;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px 6px;color:var(--ink);z-index:2}header div{display:flex;gap:6px}
-h1{margin:0;font-size:clamp(24px,7vw,42px);line-height:1.1;font-weight:700;white-space:nowrap}
-header button{background:#053c42;color:#ffeedb;padding:0 14px;white-space:nowrap;font-size:15px}
+h1{margin:0;font-size:clamp(20px,6vw,42px);line-height:1.1;font-weight:700;white-space:nowrap}
+header button{background:#053c42;color:#ffeedb;padding:0 10px;white-space:nowrap;font-size:15px}
+#song{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px}#song[aria-pressed=true]{background:#ffd645;color:#053c42}#song[aria-pressed=true] #mute{display:none}#song span{display:none}
+@media(min-width:600px){header button{padding:0 14px}#song span{display:inline}}
 .night header button{background:#ffeedb;color:#053c42}.night #light{background:#ffd645}
 #stage{position:relative;overflow:hidden;grid-row:1/3;grid-column:1;padding-top:58px}
 header{grid-row:1;grid-column:1}
@@ -59,7 +61,7 @@ header{grid-row:1;grid-column:1}
 </svg>
 <div id="sel" hidden><button id="big">ใหญ่ขึ้น</button><button id="small">เล็กลง</button><button id="rot">หมุน</button><button id="del">เอาออก</button></div>
 </div>
-<header><h1>Merry Xmas</h1><div><button id="done">ดูเต็มจอ</button><button id="light" aria-pressed="false">เปิดไฟ</button></div></header>
+<header><h1>Merry Xmas</h1><div><button id="done">ดูเต็มจอ</button><button id="song" aria-pressed="false" aria-label="เปิดเพลง" title="เปิดเพลง"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 17.500V5.500L19 3.500V15.500" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/><ellipse cx="6.500" cy="17.500" rx="3" ry="2.500" fill="currentColor"/><ellipse cx="16.500" cy="15.500" rx="3" ry="2.500" fill="currentColor"/><path id="mute" d="M3 3L21 21" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg><span>เปิดเพลง</span></button><button id="light" aria-pressed="false">เปิดไฟ</button></div></header>
 <style>
 #tray{background:#053c42;color:#ffeedb;border-radius:24px 24px 0 0;padding:10px 12px 12px;z-index:3}
 #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -234,9 +236,9 @@ const seed=()=>({items:[],top:null,night:false,name:'',n:1});
 const okS=s=>s&&Array.isArray(s.items);
 // drawings saved before an ornament was retired keep everything that still exists
 const clean=s=>{s.items.forEach(o=>{if(o)o.k={bow:'snowman',mitt:'deer'}[o.k]||o.k});s.items=s.items.filter(o=>o&&A[o.k]&&[o.i,o.x,o.y,o.s,o.a].every(Number.isFinite));if(s.top&&!T[s.top])s.top='star';return s};
-let S,hist=[],tab=0,sel=null,pop=null;
+let touched=false,S,hist=[],tab=0,sel=null,pop=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
-const mark=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
+const mark=()=>{touched=true;hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
 const tf=o=>`translate(${o.x} ${o.y}) rotate(${o.a}) scale(${o.s})`;
 function draw(){
  $('items').innerHTML=S.items.map(o=>`<g class="it" data-i="${o.i}" tabindex="0" role="button" aria-label="${A[o.k][0]}" transform="${tf(o)}"><g class="${pop===o.i?'pop':''}">${o.i===sel?`<circle r="42" fill="#fff" fill-opacity=".2" stroke="#ffcf3f" stroke-width="3" stroke-dasharray="7 6"/>`:''}${stk(A[o.k][1])}</g></g>`).join('');
@@ -342,16 +344,59 @@ async function savePic(){
 $('save').onclick=$('save2').onclick=savePic;$('pc').onclick=()=>$('pic').close();
 $('pb').onclick=()=>{const u=new URL(SITE);location.href='intent://'+u.host+u.pathname+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(SITE+'?openExternalBrowser=1')+';end'};
 $('pl').onclick=async()=>{try{await navigator.clipboard.writeText(SITE);$('pm').textContent='คัดลอกลิงก์แล้ว วางในเบราว์เซอร์ได้เลย'}catch{$('pm').textContent=SITE}};
+// ---------- music box: three traditional tunes (public domain), played note by note ----------
+// tune = [beats per bar, tempo, melody "note:beats", chords "name:beats"]
+const TUNES=[
+[4,176,'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4',
+ 'C:4 C:4 C:4 C:4 F:4 C:4 D:4 G:4 C:4 C:4 C:4 C:4 F:4 C:4 G:4 C:4'],
+[4,138,'G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 D5:.5 E5:.5 F5:.5 D5:.5 E5:1.5 D5:.5 C5:1 B4:1 C5:2 D5:1.5 E5:.5 F5:1 D5:1 E5:1.5 F5:.5 G5:1 D5:1 E5:.5 F#5:.5 G5:1 A5:.5 B5:.5 C6:1 B5:1 A5:1 G5:2 G5:1.5 F5:.5 E5:1 D5:1 C5:1 D5:1 E5:1 C5:1 A5:.5 A5:.5 A5:.5 A5:.5 G5:1.5 F5:.5 E5:1 D5:1 C5:2',
+ 'C:4 C:4 G:2 C:2 G:2 C:2 C:4 C:4 G:2 C:2 G:2 C:2 G:4 C:2 G:2 C:2 G:2 D:2 G:2 C:4 C:4 F:2 C:2 G:2 C:2'],
+[3,150,'G4:1 C5:1 C5:.5 D5:.5 C5:.5 B4:.5 A4:1 A4:1 A4:1 D5:1 D5:.5 E5:.5 D5:.5 C5:.5 B4:1 G4:1 G4:1 E5:1 E5:.5 F5:.5 E5:.5 D5:.5 C5:1 A4:1 G4:.5 G4:.5 A4:1 D5:1 B4:1 C5:2 G4:1 C5:1 C5:1 C5:1 B4:2 B4:1 C5:1 B4:1 A4:1 G4:2 D5:1 E5:1 D5:1 C5:1 G5:1 G4:1 G4:.5 G4:.5 A4:1 D5:1 B4:1 C5:2',
+ 'R:1 C:3 F:3 D:3 G:3 E:3 Am:3 Dm:2 G:1 C:3 C:3 G:3 D:3 G:3 C:3 G:3 Dm:2 G:1 C:2']
+];
+const CH={C:[48,55,60,64],F:[53,57,60,65],G:[43,55,59,62],D:[50,54,57,62],Dm:[50,57,62,65],E:[52,56,59,64],Am:[45,57,60,64]};
+const midi=n=>{const m=/^([A-G])(#?)(\d)$/.exec(n);return 12*(+m[3]+1)+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]]+(m[2]?1:0)};
+// every tune becomes [time in seconds, pitch, loudness], played twice before the next one
+const SCORE=(()=>{let t0=.15;const ev=[];
+ for(const[bar,bpm,mel,ch]of TUNES)for(let k=0;k<2;k++){const b=60/bpm;let t=0;
+  for(const x of mel.split(' ')){const[n,d]=x.split(':');ev.push([t0+t*b,midi(n)+12,.5]);t+=+d}
+  let u=0;for(const x of ch.split(' ')){const[n,d]=x.split(':');if(CH[n])for(let i=0;i<+d;i++){const c=CH[n];ev.push([t0+(u+i)*b,c[i?1+(i-1)%3:0]+12,i?.13:.2])}u+=+d}
+  t0+=t*b+(k?2.4:b*(bar===3?0:.001))}
+ return{ev:ev.sort((a,b)=>a[0]-b[0]),len:t0}})();
+function box(ac,out){
+ const wet=ac.createConvolver(),n=ac.sampleRate*1.6|0,ir=ac.createBuffer(2,n,ac.sampleRate);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3}
+ wet.buffer=ir;const wg=ac.createGain();wg.gain.value=.09;wet.connect(wg).connect(out);
+ return(t,m,v)=>{const f=440*2**((m-69)/12);
+  for(const[r,g,d]of[[1,1,1.5],[2,.16,.7],[5.4,.07,.16]]){if(f*r>12000)continue;
+   const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f*r;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v*g,t+.004);a.gain.exponentialRampToValueAtTime(.0004,t+d);
+   o.connect(a);a.connect(out);a.connect(wet);o.start(t);o.stop(t+d+.02)}};
+}
+const music=(()=>{let ac,play,on=false,i=0,base=0,timer;
+ const pump=()=>{if(ac.state!=='running')return;const h=ac.currentTime+.6;
+  for(;;){if(i>=SCORE.ev.length){i=0;base+=SCORE.len}const[t,m,v]=SCORE.ev[i];if(base+t>h)break;play(Math.max(base+t,ac.currentTime),m,v);i++}};
+ const show=()=>{const w=on?'ปิดเพลง':'เปิดเพลง',b=$('song');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',w);b.title=w;b.querySelector('span').textContent=w};
+ const sync=()=>{if(!ac)return;clearInterval(timer);
+  if(on&&!document.hidden)ac.resume().then(()=>{clearInterval(timer);if(on&&!document.hidden){pump();timer=setInterval(pump,200)}}).catch(()=>{});else ac.suspend().catch(()=>{})};
+ document.addEventListener('visibilitychange',sync);
+ return{toggle(){on=!on;
+   if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C){$('song').hidden=true;return}
+    ac=new C();const g=ac.createGain(),l=ac.createDynamicsCompressor();g.gain.value=.55;g.connect(l).connect(ac.destination);play=box(ac,g);base=ac.currentTime}
+   sync();show()}};
+})();
+$('song').onclick=()=>music.toggle();
 // ---------- anonymous play counts ----------
 // One row per visit in Noon's Google Sheet. The name on the desk plate is never sent.
 const STATS_URL='https://script.google.com/macros/s/AKfycbxIyOVIKndrJZ6B1DFJ8H1ZUPWKnFdRRaZEjNfkv3oiWPkLwUFc0HezqDFVdwhP7HmsXQ/exec';
 const stat=(()=>{
  const on=STATS_URL&&self===top&&!window.claude&&location.hostname.endsWith('github.io')&&!(/Line\//i.test(UA)&&!location.search.includes('openExternalBrowser=1'));
  const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join('');
+ // random code kept in this browser, so that one browser coming back is not counted as another person
+ let who='';try{who=localStorage.getItem('office-tree-who')||'';if(!who)localStorage.setItem('office-tree-who',who=id)}catch{}
  let saves=0,lights=false,last='';
  const send=()=>{if(!on||!S)return;
-  lights=lights||S.night;
-  const m=JSON.stringify({id,mobile:matchMedia('(pointer:coarse)').matches,items:S.items.map(o=>A[o.k][0]),top:S.top?T[S.top][0]:'',lights,saves});
+  // a tree restored from an earlier visit counts only once the player changes it
+  const m=JSON.stringify({id,who,mobile:matchMedia('(pointer:coarse)').matches,items:touched?S.items.map(o=>A[o.k][0]):[],top:touched&&S.top?T[S.top][0]:'',lights,saves});
   if(m===last)return;last=m;
   try{if(!navigator.sendBeacon?.(STATS_URL,m))fetch(STATS_URL,{method:'POST',mode:'no-cors',keepalive:true,body:m}).catch(()=>{})}catch{}};
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')send()});
